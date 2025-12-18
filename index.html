@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Müzikhane • Personel Giriş</title>
+  <link rel="stylesheet" href="/personel/assets/app.css"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo"><img id="logoImg"><span id="logoFallback">M</span></div>
+    <div>
+      <div style="font-weight:900">Müzikhane • Personel</div>
+      <div class="pill">Giriş</div>
+    </div>
+  </div>
+</header>
+
+<main class="grid" style="max-width:520px">
+  <div class="card">
+    <div class="hd"><b>Hesabınla giriş yap</b><span class="pill">Supabase Auth</span></div>
+    <div class="bd">
+      <label>E-posta</label>
+      <input id="email" type="email" placeholder="ornek@mail.com"/>
+
+      <label>Şifre</label>
+      <input id="pass" type="password" placeholder="••••••••"/>
+
+      <button id="btnLogin" style="width:100%;margin-top:10px">Giriş Yap</button>
+
+      <div class="pill" style="margin-top:10px">
+        Girişten sonra rolüne göre otomatik yönlendirileceksin.
+      </div>
+    </div>
+  </div>
+</main>
+
+<div id="toast"></div>
+
+<script type="module">
+  import { sb, db } from "/personel/assets/supabase.js";
+  import { $, toast } from "/personel/assets/ui.js";
+
+  // logo (local)
+  const dataUrl = localStorage.getItem("mh_personel_logo");
+  const img = $("logoImg");
+  const fb  = $("logoFallback");
+  if (dataUrl && img) { img.src=dataUrl; img.style.display="block"; if(fb) fb.style.display="none"; }
+
+  async function routeByRole(userId){
+    const { data, error } = await db
+      .from("profiles")
+      .select("role,is_active")
+      .eq("user_id", userId)
+      .single();
+
+    if (error) throw error;
+    if (!data?.is_active) throw new Error("Hesap pasif.");
+
+    if (data.role === "admin") location.href = "/personel/admin/index.html";
+    else location.href = "/personel/personel/index.html";
+  }
+
+  // Eğer zaten login ise direkt yönlendir
+  try{
+    const { data:{ user } } = await sb.auth.getUser();
+    if(user) await routeByRole(user.id);
+  }catch(e){/* ignore */}
+
+  $("btnLogin").onclick = async ()=>{
+    const email = $("email").value.trim();
+    const password = $("pass").value;
+    if(!email || !password) return toast("E-posta ve şifre gir");
+
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if(error) return toast(error.message);
+
+    toast("Giriş başarılı ✅");
+    await routeByRole(data.user.id);
+  };
+</script>
+</body>
+</html>
